@@ -2,3 +2,5 @@ node_modules/
 package-lock.json
 *.logs
 dist/
+*.ps1
+!check-linux-imports.ps1

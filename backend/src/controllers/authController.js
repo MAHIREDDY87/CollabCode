@@ -4,7 +4,7 @@ import jwt from "jsonwebtoken";
 import {v4} from "uuid";
 import redis from "../config/dbConnect.js";
 import mongoose from "mongoose";
-import { sendOtp, verifyOtp } from "../utils/OtpServices.js";
+import { sendOtp, verifyOtp } from "../utils/otpServices.js";
 const COOKIE_OPTIONS_1 = {
   httpOnly: true,
   secure: true,  
