@@ -1,201 +1,253 @@
-import React, { useEffect, useRef, useState } from "react";
-import { io } from "socket.io-client";
-import Editor from "@monaco-editor/react";
-import { useParams } from "react-router-dom";
-import InviteFriends from "../components/InviteFriends"; // make sure the path is correct
-import { UserPlus } from "lucide-react"; // or any icon you like
-import { useMutation } from "@tanstack/react-query";
-import { axiosInstance } from "../lib/axios";
-import axios from "axios";
-const socket = io("http://localhost:5000");//this is not the url that is being in the project we have deployed the sockets on other domains from the same dns 
-//provider and the ports remain same with nginx handling the proxy so pleasse ignore the urls ...
 
-export default function RoomPage() {
-  const { id: roomId } = useParams();
-  const [code, setCode] = useState(null);
-  const [showInviteBox, setShowInviteBox] = useState(false);
-  const editorRef = useRef(null);
-  const skipEmitRef = useRef(false);
-  const [input, setInput] = useState("");
-  const [output, setoutput] = useState("");
-  const [language,setlanguage]=useState("cpp");
-  const [jobId,setJobId] = useState("");
-  const {
-  mutateAsync: getOutput,
-  isPending: isGettingOutput,
-} = useMutation({
-  mutationFn: async () => {
-    const response = await axios.get(`http://localhost:5010/output/${jobId}`);
-    return response.data.output;
-  }
-});
+  import React, { useEffect, useRef, useState } from "react";
+  import { io } from "socket.io-client";
+  import Editor from "@monaco-editor/react";
+  import { useParams } from "react-router-dom";
+  import { useMutation } from "@tanstack/react-query";
+  import axios from "axios";
 
-  const { mutate: runCode, isPending: isRunning } = useMutation({
-    mutationFn: async () => {
-      console.log("trying run code;;;");
-      const response = await axios.post("http://localhost:5010/submit-code", {
-        "roomId": roomId,
-        language,
-        code,
-        input
-      })
-      console.log("finished getting it ...");
-      setJobId(response.data.jobId);
-      return response.data;
-    },
-    onSuccess: async () => {
-      
-      const maxAttempts = 10;
-      let attempts = 0;
-      let output = "";
+  const socket = io("http://localhost:5000", {
+    autoConnect: true,
+    reconnection: true,
+  });
 
-      while (attempts < maxAttempts) {
-        await new Promise((res) => setTimeout(res, 1000));
-        try {
-          const response = await getOutput(); 
-          if (response && response.trim() !== "") {
-            output = response;
-            break;
-          }
-        } catch (err) {
-          console.error("Polling error:", err);
+  export default function RoomPage() {
+    const { id: roomId } = useParams();
+
+    const [code, setCode] = useState(null);
+    const [input, setInput] = useState("");
+    const [output, setOutput] = useState("");
+    const [language, setLanguage] = useState("cpp");
+    const [jobId, setJobId] = useState("");
+
+    const editorRef = useRef(null);
+    const skipEmitRef = useRef(false);
+    const roomIdRef = useRef(roomId);
+
+    // Keep the current room ID available to editor callbacks.
+    useEffect(() => {
+      roomIdRef.current = roomId;
+    }, [roomId]);
+
+    // Join the room and receive its current code.
+    useEffect(() => {
+      if (!roomId) return;
+
+      setCode(null);
+
+      const handleConnect = () => {
+        console.log("Socket connected:", socket.id);
+        socket.emit("join-room", roomId);
+      };
+
+      const handleCodeUpdate = ({ code: newCode } = {}) => {
+        if (typeof newCode !== "string") {
+          console.error("Invalid code-update payload:", newCode);
+          return;
         }
-        attempts++;
+
+        setCode(newCode);
+
+        const editor = editorRef.current;
+
+        if (editor && editor.getValue() !== newCode) {
+          skipEmitRef.current = true;
+          editor.setValue(newCode);
+        }
+      };
+
+      const handleConnectError = (error) => {
+        console.error("Socket connection error:", error.message);
+      };
+
+      socket.on("connect", handleConnect);
+      socket.on("code-update", handleCodeUpdate);
+      socket.on("connect_error", handleConnectError);
+
+      // The socket may already be connected when this component mounts.
+      if (socket.connected) {
+        socket.emit("join-room", roomId);
       }
-      if (output) {
-        setoutput(output);
-      } else {
-        setoutput("Timed out. No output received.");
-      }
-    }
-  })
 
+      return () => {
+        socket.off("connect", handleConnect);
+        socket.off("code-update", handleCodeUpdate);
+        socket.off("connect_error", handleConnectError);
 
+        // Do not disconnect the shared socket here.
+      };
+    }, [roomId]);
 
-  useEffect(() => {
-  const hasReloaded = sessionStorage.getItem("roomPageReloaded");
+    // Fetch the execution result.
+    const { mutateAsync: getOutput } = useMutation({
+      mutationFn: async (currentJobId) => {
+        const response = await axios.get(
+          `http://localhost:5010/output/${currentJobId}`
+        );
 
-  if (!hasReloaded) {
-    sessionStorage.setItem("roomPageReloaded", "true");
-    window.location.reload();
-  }
-}, []);
+        return response.data.output;
+      },
+    });
 
+    // Submit code for execution.
+    const { mutate: runCode, isPending: isRunning } = useMutation({
+      mutationFn: async () => {
+        if (code === null) {
+          throw new Error("Room code is still loading.");
+        }
 
-  useEffect(() => {
-    socket.emit("join-room", roomId);
+        const response = await axios.post(
+          "http://localhost:5010/submit-code",
+          {
+            roomId,
+            language,
+            code,
+            input,
+          }
+        );
 
-    socket.on("code-update", ({ code: newCode }) => {
-      const editor = editorRef.current;
-      setCode(newCode);
+        return response.data;
+      },
 
-      if (editor && editor.getValue() !== newCode) {
+      onSuccess: async (data) => {
+        const currentJobId = data.jobId;
+        setJobId(currentJobId);
+        setOutput("Running...");
+
+        for (let attempt = 0; attempt < 10; attempt++) {
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+
+          try {
+            const result = await getOutput(currentJobId);
+
+            if (typeof result === "string" && result.trim() !== "") {
+              setOutput(result);
+              return;
+            }
+          } catch (error) {
+            console.error("Output polling error:", error);
+          }
+        }
+
+        setOutput("Timed out. No output received.");
+      },
+
+      onError: (error) => {
+        console.error("Code execution failed:", error);
+        setOutput(
+          error.response?.data?.error ||
+            error.message ||
+            "Code execution failed."
+        );
+      },
+    });
+
+    // Connect Monaco editor.
+    const handleEditorMount = (editor) => {
+      editorRef.current = editor;
+
+      editor.onDidChangeModelContent(() => {
+        if (skipEmitRef.current) {
+          skipEmitRef.current = false;
+          return;
+        }
+
+        const updatedCode = editor.getValue();
+
+        setCode(updatedCode);
+
+        const currentRoomId = roomIdRef.current;
+
+        if (currentRoomId && socket.connected) {
+          socket.emit("code-change", {
+            roomId: currentRoomId,
+            code: updatedCode,
+          });
+        }
+      });
+
+      // Apply code if it arrived before Monaco mounted.
+      if (code !== null && editor.getValue() !== code) {
         skipEmitRef.current = true;
-        editor.setValue(newCode);
+        editor.setValue(code);
       }
-    });
-    
-    return () => {
-      socket.disconnect();
     };
-  }, [roomId]);
 
+    return (
+      <div className="flex flex-col h-screen">
+        <div className="flex-1">
+          <Editor
+            height="100%"
+            language={language === "cpp" ? "cpp" : language}
+            value={code ?? "// Loading room code..."}
+            theme="vs-dark"
+            onMount={handleEditorMount}
+            options={{
+              readOnly: code === null,
+              minimap: { enabled: false },
+            }}
+          />
+        </div>
 
-  const handleEditorMount = (editor) => {
-    editorRef.current = editor;
+        <div className="bg-gray-100 dark:bg-gray-800 p-4 border-t">
+          <div className="flex flex-col md:flex-row gap-4">
+            <div className="flex-1">
+              <label className="block mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">
+                Input
+              </label>
 
-    editor.onDidChangeModelContent(() => {
-      if (skipEmitRef.current) {
-        skipEmitRef.current = false;
-        return;
-      }
-      const updatedCode = editor.getValue();
-      setCode(updatedCode);
-      socket.emit("code-change", { roomId, code: updatedCode });
-    });
-  };
+              <textarea
+                className="w-full h-24 p-2 border rounded-md bg-white dark:bg-gray-900 dark:text-white"
+                value={input}
+                onChange={(event) => setInput(event.target.value)}
+                placeholder="Enter input here"
+              />
+            </div>
 
-  return (
-    <div className="flex flex-col h-screen">
-      {/* Code Editor */}
-    {/* Code Editor */}
-<div className="flex-1">
-  <Editor
-    height="100%"
-    defaultLanguage="cpp"
-    value={code ?? "// Loading..."}
-    theme="vs-dark"
-    onMount={handleEditorMount}
-  />
-</div>
+            <div className="flex flex-col mb-4">
+              <label
+                htmlFor="language"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+              >
+                Select Language
+              </label>
 
-{/* Input & Output Section */}
-<div className="bg-gray-100 dark:bg-gray-800 p-4 border-t">
+              <div className="flex items-center gap-2">
+                <select
+                  id="language"
+                  value={language}
+                  onChange={(event) => setLanguage(event.target.value)}
+                  className="p-2 border rounded-md bg-white dark:bg-gray-900 dark:text-white"
+                >
+                  <option value="cpp">C++</option>
+                  <option value="java">Java</option>
+                  <option value="python">Python</option>
+                </select>
 
-  <div className="flex flex-col md:flex-row gap-4">
-    {/* Input */}
-    <div className="flex-1">
-      <label className="block mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">
-        Input
-      </label>
-      <textarea
-        className="w-full h-24 p-2 border rounded-md bg-white dark:bg-gray-900 dark:text-white"
-        value={input}
-        onChange={(e) => setInput(e.target.value)}
-        placeholder="Enter input here"
-      />
-    </div>
+                <button
+                  onClick={() => runCode()}
+                  disabled={isRunning || code === null}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition disabled:opacity-50"
+                >
+                  {isRunning ? "Running..." : "Run"}
+                </button>
+              </div>
+            </div>
 
-   {/* Language Selector + Run Button Side-by-Side */}
-<div className="flex flex-col  mb-4">
-  <label htmlFor="language" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-    Select Language
-  </label>
-  <div className="flex items-center gap-2">
-    <select
-      id="language"
-      value={language}
-      onChange={(e) => setlanguage(e.target.value)}
-      className="p-2 border rounded-md bg-white dark:bg-gray-900 dark:text-white"
-    >
-      <option value="cpp">C++</option>
-      <option value="java">Java</option>
-      <option value="python">Python</option>
-    </select>
+            <div className="flex-1">
+              <label className="block mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">
+                Output
+              </label>
 
-    <button
-      onClick={runCode}
-      className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition"
-      disabled={isRunning}
-    >
-      {isRunning ? "Running..." : "Run"}
-    </button>
-  </div>
-</div>
-
-
-
-    {/* Output */}
-    <div className="flex-1">
-      <label className="block mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">
-        Output
-      </label>
-      <textarea
-        className="w-full h-24 p-2 border rounded-md bg-gray-100 dark:bg-gray-900 dark:text-white"
-        value={output}
-        readOnly
-        placeholder="Program output will appear here"
-      />
-    </div>
-  </div>
-
-
-</div>
-
-
-      
-      
-
-    </div>
-  );
-}
+              <textarea
+                className="w-full h-24 p-2 border rounded-md bg-gray-100 dark:bg-gray-900 dark:text-white"
+                value={output}
+                readOnly
+                placeholder="Program output will appear here"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }

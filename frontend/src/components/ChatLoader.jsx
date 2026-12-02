@@ -1,5 +1,6 @@
 import { LoaderIcon } from "lucide-react";
 
+//ChatLoader is a loading screen that tells the user the application is connecting to the chat.
 function ChatLoader() {
   return (
     <div className="h-screen flex flex-col items-center justify-center p-4">

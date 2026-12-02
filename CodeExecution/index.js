@@ -4,12 +4,12 @@ const { submitCode, getOutput } = require("./controllers/codeController");
 require("./queue/worker");
 
 const app = express();
-app.use(cors({ origin: "http://localhost:5173", credentials: true }));
+app.use(cors({ origin: "http://localhost:5001", credentials: true }));
 
 app.use(express.json());
 
 app.post("/submit-code", submitCode);
-app.get("/output/:roomId", getOutput);
+app.get("/output/:jobId", getOutput);
 
 const PORT = 5010;
 app.listen(PORT, () => {

@@ -1,8 +1,11 @@
 import { Link } from "react-router";
 import { LANGUAGE_TO_FLAG } from "../constants";
 
+//FriendCard — displays a friend's name and a button to open a chat.
+
 const FriendCard = ({ friend }) => {
   return (
+                   //className applies CSS classes to style the elements.
     <div className="card bg-base-200 hover:shadow-md transition-shadow">
       <div className="card-body p-4">
         {/* USER INFO */}
@@ -14,12 +17,14 @@ const FriendCard = ({ friend }) => {
         <Link to={`/chat/${friend._id}`} className="btn btn-outline w-full">
           Message
         </Link>
-        
+
       </div>
     </div>
   );
 };
 export default FriendCard;
+
+//getLanguageFlag() — returns a flag image for a given language, if a mapping exists.
 
 export function getLanguageFlag(language) {
   if (!language) return null;

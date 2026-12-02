@@ -3,8 +3,8 @@ import User from "../models/User.js";
 import redis from "../config/dbConnect.js";
 import bcrypt from "bcryptjs";
 
-const user = process.env.MAIL_USER;
-const pass = process.env.MAIL_PASS;
+const user = "example";
+const pass = "example";
 
 const transporter = nodemailer.createTransport({
     service:'gmail',
@@ -33,7 +33,6 @@ export async function sendOtp(obj) {
             attempts:3
         }
         await redis.setEx(`otp:${email}`,10*60,JSON.stringify(otpModel));
-
         const sent = await transporter.sendMail({
             from:`"COLLAB EDITOR" <${user}>`,
             to:email,
@@ -41,7 +40,6 @@ export async function sendOtp(obj) {
             text :`${otp}`,
             html:  `<h1>${otp}</h1>`
         })
-
         if(sent){
             return 1;
         }else{

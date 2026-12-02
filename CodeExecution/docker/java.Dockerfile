@@ -1,4 +1,4 @@
-FROM openjdk:17
+FROM eclipse-temurin:17
 WORKDIR /app
 COPY templates/Main.java Main.java
 COPY templates/input.txt input.txt

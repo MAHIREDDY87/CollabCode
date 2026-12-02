@@ -66,8 +66,16 @@ async function startServer() {
 
           // If Redis has no code, retrieve it from MongoDB
           if (code === null) {
+            console.log("Room ID:", roomId);
+            console.log("MongoDB readyState:", mongoose.connection.readyState);
+            console.log("Global connection:", mongoose.connection.readyState);
+console.log("Room model connection:", Room.db.readyState);
+console.log("Same connection:", Room.db === mongoose.connection);
+await Room.db.openUri(process.env.CONNECTION_STRING);
+console.log("Room model connected to MongoDB");
+          console.log("Room collection:", Room.collection.name);
+// const room = await Room.findById(roomId);/
             const room = await Room.findById(roomId);
-
             if (room) {
               code = room.currentCode ?? "";
               await redisClient.set(redisKey, code);

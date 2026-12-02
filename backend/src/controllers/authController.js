@@ -19,7 +19,7 @@ const COOKIE_OPTIONS_2 = {
   maxAge: 15* 60 * 1000
 };
         const accessSecret = process.env.ACCESS_SECRET;
-        const refreshSecret = process.env.REFRESH_SECRET;
+        const refreshSecret = process.env.ACCESS_SECRET;
 
 export async function signUp(req,res) {
     try {
@@ -35,7 +35,11 @@ export async function signUp(req,res) {
             email,
             password:hashed
         });
-        await sendOtp({email});
+        try{
+            await sendOtp({email});
+        }catch(e){
+            // do nothing. 
+        }
         
         const sessionId = v4();
 
@@ -87,7 +91,11 @@ export async function login(req,res){
         }
 
         if(!user.isVerified){
-            await sendOtp({email});
+            try{
+                await sendOtp({email});
+            }catch(e){
+                // just send them for now .  
+            }
         }
 
         const sessionId = v4();
@@ -294,7 +302,12 @@ export async function logout(req,res) {
 export async function sendotp(req,res) {
     try {
        const {email} = req.body;
-       const sent =  await sendOtp({email});
+       let sent ;
+       try{
+           sent =  await sendOtp({email});
+       }catch(e){
+            // continue;
+       }
        if(sent==1){
         return res.status(201).json({message:"new otp sent",success:true});
        }
