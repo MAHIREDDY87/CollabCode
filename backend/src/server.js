@@ -17,8 +17,8 @@ dotenv.config({ path: path.resolve("../.env") });
 const app = express();
 const PORT = process.env.PORT || 5001;
 const options = {
-  key: fs.readFileSync("/etc/letsencrypt/live/13.239.246.154/privkey.pem"),
-  cert: fs.readFileSync("/etc/letsencrypt/live/13.239.246.154/fullchain.pem"),
+  key: fs.readFileSync("/home/ubuntu/certs/privkey.pem"),
+  cert: fs.readFileSync("/home/ubuntu/certs/fullchain.pem"),
 };
 
 app.use(express.json());

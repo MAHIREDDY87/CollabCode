@@ -18,8 +18,8 @@ app.get("/output/:jobId", getOutput);
 
 const PORT = 5010;
 const options = {
-  key: fs.readFileSync("/etc/letsencrypt/live/13.239.246.154/privkey.pem"),
-  cert: fs.readFileSync("/etc/letsencrypt/live/13.239.246.154/fullchain.pem"),
+  key: fs.readFileSync("/home/ubuntu/certs/privkey.pem"),
+  cert: fs.readFileSync("/home/ubuntu/certs/fullchain.pem"),
 };
 https.createServer(options, app).listen(PORT, "0.0.0.0", () => {
   console.log(`Code Executor Microservice running at https://13.239.246.154:${PORT}`);

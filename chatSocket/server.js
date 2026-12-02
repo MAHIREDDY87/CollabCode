@@ -7,8 +7,8 @@ import Redis from "ioredis";
 
 const app = express();
 const options = {
-  key: fs.readFileSync("/etc/letsencrypt/live/13.239.246.154/privkey.pem"),
-  cert: fs.readFileSync("/etc/letsencrypt/live/13.239.246.154/fullchain.pem"),
+  key: fs.readFileSync("/home/ubuntu/certs/privkey.pem"),
+  cert: fs.readFileSync("/home/ubuntu/certs/fullchain.pem"),
 };
 const server = https.createServer(options, app);
 
