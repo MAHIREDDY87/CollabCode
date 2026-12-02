@@ -1,5 +1,7 @@
 
 import express from "express";
+import https from "https";
+import fs from "fs";
 import cookieParser from "cookie-parser";
 import path from "path";
 import dotenv from "dotenv";
@@ -14,6 +16,10 @@ dotenv.config({ path: path.resolve("../.env") });
 
 const app = express();
 const PORT = process.env.PORT || 5001;
+const options = {
+  key: fs.readFileSync("/etc/letsencrypt/live/13.239.246.154/privkey.pem"),
+  cert: fs.readFileSync("/etc/letsencrypt/live/13.239.246.154/fullchain.pem"),
+};
 
 app.use(express.json());
 app.use(cookieParser());
@@ -24,6 +30,7 @@ app.use(
       "http://localhost:5173",
       "http://localhost:5174",
       "http://localhost:5001",
+      "https://13.239.246.154:5001",
     ],
     credentials: true,
   })
@@ -45,8 +52,8 @@ async function startServer() {
   try {
     await dbConnect();
 
-    app.listen(PORT, "0.0.0.0", () => {
-      console.log(`Backend server running on port ${PORT}`);
+    https.createServer(options, app).listen(PORT, "0.0.0.0", () => {
+      console.log(`HTTPS backend server running on port ${PORT}`);
     });
   } catch (error) {
     console.error("Failed to start backend:", error);

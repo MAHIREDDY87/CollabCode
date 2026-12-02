@@ -1,14 +1,25 @@
 // chatServer.js
-import http from "http";
+import https from "https";
+import fs from "fs";
 import express from "express";
 import { Server } from "socket.io";
 import Redis from "ioredis";
 
 const app = express();
-const server = http.createServer(app);
+const options = {
+  key: fs.readFileSync("/etc/letsencrypt/live/13.239.246.154/privkey.pem"),
+  cert: fs.readFileSync("/etc/letsencrypt/live/13.239.246.154/fullchain.pem"),
+};
+const server = https.createServer(options, app);
 
 const io = new Server(server, {
-  cors: { origin: "http://localhost:5173", methods: ["GET", "POST"] }
+  cors: {
+    origin: [
+      "http://localhost:5173",
+      "https://13.239.246.154:5001",
+    ],
+    methods: ["GET", "POST"],
+  }
 });
 
 const redis = new Redis();

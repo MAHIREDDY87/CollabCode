@@ -1,6 +1,7 @@
 
 import express from "express";
-import http from "http";
+import https from "https";
+import fs from "fs";
 import { Server } from "socket.io";
 import cors from "cors";
 import { createClient } from "redis";
@@ -13,7 +14,11 @@ dotenv.config({ path: "../.env" });
 const app = express();
 app.use(cors());
 
-const server = http.createServer(app);
+const options = {
+  key: fs.readFileSync("/etc/letsencrypt/live/13.239.246.154/privkey.pem"),
+  cert: fs.readFileSync("/etc/letsencrypt/live/13.239.246.154/fullchain.pem"),
+};
+const server = https.createServer(options, app);
 
 const io = new Server(server, {
   cors: {
@@ -21,6 +26,7 @@ const io = new Server(server, {
       "http://localhost:5173",
       "http://localhost:5174",
       "http://localhost:5001",
+      "https://13.239.246.154:5001",
     ],
     methods: ["GET", "POST"],
     credentials: true,
