@@ -1,0 +1,21 @@
+# Node dependencies
+node_modules
+**/node_modules
+
+# Git
+.git
+.gitignore
+
+# Build output
+dist
+build
+coverage
+
+# Logs and environment secrets
+*.log
+.env
+.env.*
+
+# Other language build artifacts
+*.o
+*.out
