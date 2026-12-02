@@ -1,3 +1,4 @@
+
 import express from "express";
 import http from "http";
 import { Server } from "socket.io";
@@ -5,74 +6,134 @@ import cors from "cors";
 import { createClient } from "redis";
 import mongoose from "mongoose";
 import dotenv from "dotenv";
-import Room from "./backend/src/models/Room.js";
+import Room from "../backend/src/models/Room.js";
 
-dotenv.config();
+dotenv.config({ path: "../.env" });
 
 const app = express();
 app.use(cors());
 
 const server = http.createServer(app);
+
 const io = new Server(server, {
   cors: {
-    origin: "*",
-    methods: ["GET", "POST"]
-  }
+    origin: [
+      "http://localhost:5173",
+      "http://localhost:5174",
+      "http://localhost:5001",
+    ],
+    methods: ["GET", "POST"],
+    credentials: true,
+  },
 });
 
-await mongoose.connect(process.env.CONNECTION_STRING);
+const PORT = 5000;
 
-const redisClient = createClient();
-await redisClient.connect();
+async function startServer() {
+  try {
+    // Check required environment variable
+    if (!process.env.CONNECTION_STRING) {
+      throw new Error(
+        "CONNECTION_STRING is missing. Check backend/.env"
+      );
+    }
 
-io.on("connection", (socket) => {
-  socket.on("join-room", async (roomId) => {
-    socket.join(roomId);
+    // Connect to MongoDB
+    await mongoose.connect(process.env.CONNECTION_STRING);
+    console.log("RoomSocket connected to MongoDB");
 
-    const redisKey = `room:${roomId}:code`;
-    try {
-      let code = await redisClient.get(redisKey);
-      if (!code) {
-        const room = await Room.findById(roomId);
-        if (room) {
-          code = room.currentCode;
+    // Connect to Redis
+    const redisClient = createClient({
+      url: process.env.REDIS_URL || "redis://localhost:6379",
+    });
+
+    redisClient.on("error", (err) => {
+      console.error("Redis error:", err);
+    });
+
+    await redisClient.connect();
+    console.log("RoomSocket connected to Redis");
+
+    io.on("connection", (socket) => {
+      console.log("Client connected:", socket.id);
+
+      socket.on("join-room", async (roomId) => {
+        try {
+          socket.join(roomId);
+
+          const redisKey = `room:${roomId}:code`;
+          let code = await redisClient.get(redisKey);
+
+          // If Redis has no code, retrieve it from MongoDB
+          if (code === null) {
+            const room = await Room.findById(roomId);
+
+            if (room) {
+              code = room.currentCode ?? "";
+              await redisClient.set(redisKey, code);
+            }
+          }
+
+          // Send the current code to the joining client
+          if (code !== null && code !== undefined) {
+            socket.emit("code-update", { code });
+          }
+        } catch (err) {
+          console.error("Error joining room:", err);
+        }
+      });
+
+      socket.on("code-change", async ({ roomId, code }) => {
+        if (!roomId || typeof code !== "string") {
+          return;
+        }
+
+        try {
+          const redisKey = `room:${roomId}:code`;
+
+          // Save the latest code in Redis
           await redisClient.set(redisKey, code);
+
+          // Broadcast to other users in the room
+          socket.to(roomId).emit("code-update", { code });
+        } catch (err) {
+          console.error("Failed to process code change:", err);
         }
-      }
-      if (code) {
-        socket.emit("code-update", { code });
-      }
-    } catch (err) {
-      console.error("Error during room join:", err);
-    }
-  });
+      });
 
-  socket.on("code-change", async ({ roomId, code }) => {
-    const redisKey = `room:${roomId}:code`;
-    try {
-      await redisClient.set(redisKey, code);
-    } catch (err) {
-      console.error("Redis write failed:", err);
-    }
-    socket.to(roomId).emit("code-update", { code });
-  });
+      // Save the latest code to MongoDB when clients leave
+      socket.on("disconnecting", async () => {
+        const rooms = [...socket.rooms].filter(
+          (roomId) => roomId !== socket.id
+        );
 
-  socket.on("disconnecting", async () => {
-    const rooms = Array.from(socket.rooms).filter(r => r !== socket.id);
-    for (const roomId of rooms) {
-      const redisKey = `room:${roomId}:code`;
-      try {
-        const code = await redisClient.get(redisKey);
-        if (code) {
-          await Room.findByIdAndUpdate(roomId, { currentCode: code });
+        for (const roomId of rooms) {
+          try {
+            const code = await redisClient.get(`room:${roomId}:code`);
+
+            if (code !== null) {
+              await Room.findByIdAndUpdate(roomId, {
+                currentCode: code,
+              });
+            }
+          } catch (err) {
+            console.error("Failed to save room code:", err);
+          }
         }
-      } catch (err) {
-        console.error("MongoDB flush on disconnect failed:", err);
-      }
-    }
-  });
-});
+      });
 
-server.listen(5000, () => {
-  console.log("Socket.IO server running on port 5000");
-});
+      socket.on("disconnect", () => {
+        console.log("Client disconnected:", socket.id);
+      });
+    });
+
+    server.listen(PORT, () => {
+      console.log(`Socket.IO server running on port ${PORT}`);
+    });
+  } catch (err) {
+    console.error("Failed to start RoomSocket:", err);
+    process.exit(1);
+  }
+}
+
+startServer();
