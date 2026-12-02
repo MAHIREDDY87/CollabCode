@@ -6,6 +6,7 @@ import { Server } from "socket.io";
 import Redis from "ioredis";
 
 const app = express();
+const SERVER_IP = "13.239.246.154";
 const options = {
   key: fs.readFileSync("/home/ubuntu/certs/privkey.pem"),
   cert: fs.readFileSync("/home/ubuntu/certs/fullchain.pem"),
@@ -15,8 +16,8 @@ const server = https.createServer(options, app);
 const io = new Server(server, {
   cors: {
     origin: [
-      "http://localhost:5173",
-      "https://13.239.246.154:5001",
+      `http://${SERVER_IP}:5173`,
+      `https://${SERVER_IP}:5001`,
     ],
     methods: ["GET", "POST"],
   }

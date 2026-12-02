@@ -6,8 +6,12 @@ const { submitCode, getOutput } = require("./controllers/codeController");
 require("./queue/worker");
 
 const app = express();
+const SERVER_IP = "13.239.246.154";
 app.use(cors({
-  origin: ["http://localhost:5001", "https://13.239.246.154:5001"],
+  origin: [
+    `http://${SERVER_IP}:5173`,
+    `https://${SERVER_IP}:5001`,
+  ],
   credentials: true,
 }));
 
@@ -22,5 +26,5 @@ const options = {
   cert: fs.readFileSync("/home/ubuntu/certs/fullchain.pem"),
 };
 https.createServer(options, app).listen(PORT, "0.0.0.0", () => {
-  console.log(`Code Executor Microservice running at https://13.239.246.154:${PORT}`);
+  console.log(`Code Executor Microservice running at https://${SERVER_IP}:${PORT}`);
 });

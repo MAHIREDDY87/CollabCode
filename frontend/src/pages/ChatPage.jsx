@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { io } from "socket.io-client";
 
+const SERVER_IP = "13.239.246.154";
+
 export default function ChatPage({ userId }) {
   const { id: friendId } = useParams();
   const [messages, setMessages] = useState([]);
@@ -16,7 +18,7 @@ export default function ChatPage({ userId }) {
     const roomId = getRoomId(userId, friendId);
     roomIdRef.current = roomId;
 
-    const socket = io(`https://${window.location.hostname}:5002`);
+    const socket = io(`https://${SERVER_IP}:5002`);
     socketRef.current = socket;
     socket.emit("join-chat", { roomId });
 

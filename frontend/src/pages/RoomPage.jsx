@@ -6,7 +6,8 @@
   import { useMutation } from "@tanstack/react-query";
   import axios from "axios";
 
-  const socket = io(`https://${window.location.hostname}:5000`, {
+  const SERVER_IP = "13.239.246.154";
+  const socket = io(`https://${SERVER_IP}:5000`, {
     autoConnect: true,
     reconnection: true,
   });
@@ -82,7 +83,7 @@
     const { mutateAsync: getOutput } = useMutation({
       mutationFn: async (currentJobId) => {
         const response = await axios.get(
-          `https://${window.location.hostname}:5010/output/${currentJobId}`
+          `https://${SERVER_IP}:5010/output/${currentJobId}`
         );
 
         return response.data.output;
@@ -97,7 +98,7 @@
         }
 
         const response = await axios.post(
-          `https://${window.location.hostname}:5010/submit-code`,
+          `https://${SERVER_IP}:5010/submit-code`,
           {
             roomId,
             language,

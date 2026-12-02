@@ -14,6 +14,7 @@ dotenv.config({ path: "../.env" });
 const app = express();
 app.use(cors());
 
+const SERVER_IP = "13.239.246.154";
 const options = {
   key: fs.readFileSync("/home/ubuntu/certs/privkey.pem"),
   cert: fs.readFileSync("/home/ubuntu/certs/fullchain.pem"),
@@ -23,10 +24,9 @@ const server = https.createServer(options, app);
 const io = new Server(server, {
   cors: {
     origin: [
-      "http://localhost:5173",
-      "http://localhost:5174",
-      "http://localhost:5001",
-      "https://13.239.246.154:5001",
+      `http://${SERVER_IP}:5173`,
+      `http://${SERVER_IP}:5174`,
+      `https://${SERVER_IP}:5001`,
     ],
     methods: ["GET", "POST"],
     credentials: true,

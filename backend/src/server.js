@@ -16,6 +16,7 @@ dotenv.config({ path: path.resolve("../.env") });
 
 const app = express();
 const PORT = process.env.PORT || 5001;
+const SERVER_IP = "13.239.246.154";
 const options = {
   key: fs.readFileSync("/home/ubuntu/certs/privkey.pem"),
   cert: fs.readFileSync("/home/ubuntu/certs/fullchain.pem"),
@@ -27,10 +28,9 @@ app.use(cookieParser());
 app.use(
   cors({
     origin: [
-      "http://localhost:5173",
-      "http://localhost:5174",
-      "http://localhost:5001",
-      "https://13.239.246.154:5001",
+      `http://${SERVER_IP}:5173`,
+      `http://${SERVER_IP}:5174`,
+      `https://${SERVER_IP}:5001`,
     ],
     credentials: true,
   })
