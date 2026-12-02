@@ -12,6 +12,6 @@ app.post("/submit-code", submitCode);
 app.get("/output/:jobId", getOutput);
 
 const PORT = 5010;
-app.listen(PORT, () => {
+app.listen(PORT, "0.0.0.0", () => {
   console.log(`Code Executor Microservice running at http://localhost:${PORT}`);
 });

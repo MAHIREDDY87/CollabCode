@@ -42,6 +42,6 @@ io.on("connection", (socket) => {
   });
 });
 
-server.listen(5002, () => {
+server.listen(5002, "0.0.0.0", () => {
   console.log("🚀 Chat Server listening on port 5002");
 });

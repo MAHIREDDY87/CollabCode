@@ -135,7 +135,7 @@ console.log("Room model connected to MongoDB");
       });
     });
 
-    server.listen(PORT, () => {
+    server.listen(PORT, "0.0.0.0", () => {
       console.log(`Socket.IO server running on port ${PORT}`);
     });
   } catch (err) {
