@@ -17,6 +17,7 @@ dotenv.config({ path: path.resolve("../.env") });
 const app = express();
 const PORT = process.env.PORT || 5001;
 const SERVER_IP = "13.239.246.154";
+const SERVER_URL = "https://ec2-13-239-246-154.ap-southeast-2.compute.amazonaws.com";
 const options = {
   key: fs.readFileSync("/home/ubuntu/certs/privkey.pem"),
   cert: fs.readFileSync("/home/ubuntu/certs/fullchain.pem"),
@@ -31,6 +32,9 @@ app.use(
       `http://${SERVER_IP}:5173`,
       `http://${SERVER_IP}:5174`,
       `https://${SERVER_IP}:5001`,
+      `${SERVER_URL}:5173`,
+      `${SERVER_URL}:5174`,
+      `${SERVER_URL}:5001`,
     ],
     credentials: true,
   })

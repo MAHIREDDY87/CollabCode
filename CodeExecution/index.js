@@ -7,10 +7,13 @@ require("./queue/worker");
 
 const app = express();
 const SERVER_IP = "13.239.246.154";
+const SERVER_URL = "https://ec2-13-239-246-154.ap-southeast-2.compute.amazonaws.com";
 app.use(cors({
   origin: [
     `http://${SERVER_IP}:5173`,
     `https://${SERVER_IP}:5001`,
+    `${SERVER_URL}:5173`,
+    `${SERVER_URL}:5001`,
   ],
   credentials: true,
 }));
